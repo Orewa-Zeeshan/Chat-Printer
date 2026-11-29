@@ -4,12 +4,13 @@ window.CHATPRINTER = {
   endpoint: 'https://sgp.cloud.appwrite.io/v1',     // use YOUR region endpoint, e.g. https://sgp.cloud.appwrite.io/v1
   projectId: '6af9e75500246cec8feb',
   functionId: '6afa94030022a59e3ef1',
-  supportEmail: 'Zeeshanali7822ultra@gmail.com',
+  supportEmail: 'Zeeshanplus7822@gmail.com',
   payNumber: '03094034322',
   whatsapp: '923094034322'
   // Optional: a different number per wallet
   // payNumbers: { JazzCash: '03xxxxxxxxx', Easypaisa: '03xxxxxxxxx', SadaPay: '03xxxxxxxxx' },
-  // Optional: your own prices. PKR must equal PRICES in appwrite/functions/api/src/main.js.
-  // Other currencies must match the prices you create in your card payment provider.
-  // prices: { PKR:{pro:450,ultra:750}, USD:{pro:3.99,ultra:6.99}, EUR:{pro:3.99,ultra:6.99}, GBP:{pro:3.49,ultra:5.99}, SAR:{pro:14.99,ultra:24.99}, AED:{pro:14.99,ultra:24.99}, CNY:{pro:28,ultra:48}, INR:{pro:299,ultra:499} }
+  // Optional: your own price per export credit. PKR must equal PRICE_PKR in appwrite/functions/api/src/main.js.
+  // Other currencies are for the Paddle card checkout and must match the price you create there (PADDLE_PRICE_CREDIT) --
+  // set these yourself, they are not enforced by the server (only the PKR amount is, for local wallet payments).
+  // prices: { PKR:{paid:100}, USD:{paid:1.49}, EUR:{paid:1.49}, GBP:{paid:1.19}, SAR:{paid:5.99}, AED:{paid:5.99}, CNY:{paid:10}, INR:{paid:99} }
 };
