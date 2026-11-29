@@ -230,6 +230,8 @@
 
   function load(text,name){
     messages=parse(text);
+    let truncated=false;
+    if(cpPreviewLimit&&messages.length>cpPreviewLimit){messages=messages.slice(0,cpPreviewLimit);truncated=true;}
     if(!messages.length){
       $('#stage').replaceChildren(el('div','empty','No WhatsApp messages found. Make sure this is the .txt file from "Export chat".'));
       $('#pdf').disabled=$('#png').disabled=$('#html').disabled=true;$('#me').disabled=true;
@@ -244,7 +246,7 @@
     titleEdited=false; fallbackTitle=(name||'Chat').replace(/^WhatsApp Chat (with|-) /i,'').replace(/\.txt$/i,'');
     autoTitle();dateSetup();
     $('#pdf').disabled=$('#png').disabled=$('#html').disabled=false;
-    status(messages.length+' messages, '+senders.length+' people, '+zipMap.size+' media. Pick your name under "My name".');
+    status(messages.length+' messages, '+senders.length+' people, '+zipMap.size+' media. Pick your name under "My name".'+(truncated?' Free export: showing the first '+FREE_PREVIEW_MESSAGES+' messages only, not the full chat.':''));
     render();
   }
 
@@ -291,13 +293,14 @@
   const APPWRITE_ENDPOINT=CFG.endpoint||'https://cloud.appwrite.io/v1', APPWRITE_PROJECT_ID=CFG.projectId||'YOUR-PROJECT-ID', FUNCTION_ID=CFG.functionId||'YOUR-FUNCTION-ID';
   const SUPPORT_EMAIL=CFG.supportEmail||'support@yourdomain.com', PAY_NUMBER=CFG.payNumber||'', WA=CFG.whatsapp||'';
   const MB=1048576, GB=1024*MB;
+  const FREE_PREVIEW_MESSAGES=50;
   const PLANS={
-    free:{name:'Free',price:0,maxBytes:200*MB,total:2,day:0,media:false,pts:['2 conversions in total','Text only: no photos, voice notes or videos','Zip files up to 200 MB','PDF, PNG and HTML export']},
-    pro:{name:'Pro',price:450,maxBytes:GB,total:0,day:20,media:true,hot:1,pts:['Photos, voice notes and videos included','20 conversions per day, renewed the next day','Zip files up to 1 GB','Everything in Free']},
-    ultra:{name:'Ultra Pro',price:750,maxBytes:0,total:0,day:0,media:true,pts:['Photos, voice notes and videos included','No file size limit','No daily limit','Everything in Pro']}
+    free:{name:'Free',price:0,pts:['1 export, once per account','Text only: no photos, voice notes or videos','First '+FREE_PREVIEW_MESSAGES+' messages only, not the full chat','PDF, PNG and HTML export']},
+    paid:{name:'Pay per export',price:100,hot:1,pts:['Full chat, every message','Photos, voice notes and videos included','One payment unlocks one export','No subscription \u2014 pay again only when you export again']}
   };
   const PAYNUM=Object.assign({JazzCash:PAY_NUMBER,Easypaisa:PAY_NUMBER,SadaPay:PAY_NUMBER},CFG.payNumbers||{});
-  const PRICE_TABLE=CFG.prices||{PKR:{pro:450,ultra:750},USD:{pro:3.99,ultra:6.99},EUR:{pro:3.99,ultra:6.99},GBP:{pro:3.49,ultra:5.99},SAR:{pro:14.99,ultra:24.99},AED:{pro:14.99,ultra:24.99},CNY:{pro:28,ultra:48},INR:{pro:299,ultra:499}};
+  const PRICE_TABLE=CFG.prices||{PKR:{paid:100},USD:{paid:1.49},EUR:{paid:1.49},GBP:{paid:1.19},SAR:{paid:5.99},AED:{paid:5.99},CNY:{paid:10},INR:{paid:99}};
+  const PRICES_PAID=PRICE_TABLE.PKR.paid;
   const CURNAMES={PKR:'Pakistani rupee',USD:'US dollar',EUR:'Euro',GBP:'British pound',SAR:'Saudi riyal',AED:'UAE dirham',CNY:'Chinese yuan',INR:'Indian rupee'};
   const fmtMoney=(c,n)=>{try{return new Intl.NumberFormat('en',{style:'currency',currency:c,minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2}).format(n);}catch(e){return c+' '+n;}};
   const lsGet=k=>{try{return localStorage.getItem(k);}catch(e){return null;}}, lsSet=(k,v)=>{try{localStorage.setItem(k,v);}catch(e){}};
@@ -306,7 +309,7 @@
   const AW=window.Appwrite, awOk=!!AW&&!APPWRITE_PROJECT_ID.startsWith('YOUR-')&&!FUNCTION_ID.startsWith('YOUR-');
   const client=awOk?new AW.Client().setEndpoint(APPWRITE_ENDPOINT).setProject(APPWRITE_PROJECT_ID):null;
   const account=client&&new AW.Account(client), fns=client&&new AW.Functions(client);
-  let user=null,st=null,cpPass=null,otpUser=null,cpErr='',cpMedia=false,needPw=false,loading=true,pendScroll=null,resetCtx=null,aTab='ov',uOff=0;
+  let user=null,st=null,cpPass=null,otpUser=null,cpErr='',cpMedia=false,cpPreviewLimit=0,needPw=false,loading=true,pendScroll=null,resetCtx=null,aTab='pay',uOff=0;
   const cpFmt=n=>n>=GB?(n/GB).toFixed(1)+' GB':Math.round(n/MB)+' MB';
   const amsg=t=>{$('#aus').textContent=t;}, say=(s,t)=>{$(s).textContent=t;};
   const initials=n=>((n||'?').trim().split(/\s+/).map(x=>x[0]).join('').slice(0,2)||'?').toUpperCase();
@@ -397,7 +400,7 @@
     d.head.appendChild(st);
     const h=d.createElement('h1');h.textContent='Chat Printer';const s=d.createElement('small');s.textContent='Payment receipt';
     const t=d.createElement('table');
-    [['Plan',(PLANS[x.plan]||{}).name+' (30 days)'],['Amount',amt],['Method',x.method||''],['Transaction ID',x.tid||''],['Date',fmtDate(x.created)],['Account',(user&&(user.email||user.name))||''],['Status',x.status]].forEach(([a,b])=>{const r=d.createElement('tr'),c1=d.createElement('td'),c2=d.createElement('td');c1.textContent=a;c2.textContent=b;r.append(c1,c2);t.appendChild(r);});
+    [['Item',(x.credits||1)+' export credit'+((x.credits||1)>1?'s':'')],['Amount',amt],['Method',x.method||''],['Transaction ID',x.tid||''],['Date',fmtDate(x.created)],['Account',(user&&(user.email||user.name))||''],['Status',x.status]].forEach(([a,b])=>{const r=d.createElement('tr'),c1=d.createElement('td'),c2=d.createElement('td');c1.textContent=a;c2.textContent=b;r.append(c1,c2);t.appendChild(r);});
     d.body.append(h,s,t);w.focus();setTimeout(()=>w.print(),100);
   }
   async function loadPay(){
@@ -405,7 +408,7 @@
     if(!r.ok||!r.rows.length)return;
     $('#mypay').replaceChildren(...r.rows.map(x=>{
       const d=el('div','arow'),m=el('div','grow');
-      m.append(el('b',null,(PLANS[x.plan]||{}).name||x.plan),el('small',null,fmtMoney(x.currency||'PKR',(x.amountCents||0)/100)+' \u00b7 '+(x.method||'')+' \u00b7 TID '+(x.tid||'')+' \u00b7 '+shortDate(x.created)));
+      m.append(el('b',null,(x.credits||1)+' export credit'+((x.credits||1)>1?'s':'')),el('small',null,fmtMoney(x.currency||'PKR',(x.amountCents||0)/100)+' \u00b7 '+(x.method||'')+' \u00b7 TID '+(x.tid||'')+' \u00b7 '+shortDate(x.created)));
       d.append(m,el('span','chip '+x.status,x.status));
       if(x.status==='approved'){const b=el('button','alt sm','Receipt');b.addEventListener('click',()=>receipt(x));d.appendChild(b);}
       return d;
@@ -419,32 +422,26 @@
     $('#authbox').hidden=signed;$('#dash').hidden=!signed;
     if(!account)t='Sign-in is not configured yet.';
     else if(!user)t='Sign in to use the converter.';
-    else if(!st)t=cpErr||'Loading your plan...';
+    else if(!st)t=cpErr||'Loading your account...';
     else{
-      P=PLANS[st.plan];let left='Unlimited conversions';
-      if(P.total)left=Math.max(0,P.total-st.total_used)+' of '+P.total+' conversions left';
-      else if(P.day)left=Math.max(0,P.day-st.day_used)+' of '+P.day+' left today';
-      t=P.name+' plan \u00b7 '+left+' \u00b7 '+(P.media?'photos, voice notes and videos included':'text only')+' \u00b7 '+(P.maxBytes?'max '+cpFmt(P.maxBytes):'no size limit')+(st.plan==='free'?'':' \u00b7 valid until '+fmtDate(st.expires_at));
+      const credits=st.credits||0;
+      t=credits>0?(credits+' export credit'+(credits>1?'s':'')+' \u00b7 full chat with media'):(st.free_used?'Free export used \u00b7 buy a credit for PKR '+PRICES_PAID+' to export again':'1 free export available \u00b7 first '+FREE_PREVIEW_MESSAGES+' messages, text only');
     }
     $('#plantext').textContent=t;
     if(!signed)return;
     paintAv($('#avbig'),user);paintAv($('#avprev'),user);
     $('#pname2').textContent=user.name||'Add your name';$('#pemail').textContent=user.email||'Signed in without an email';
-    const b=$('#pbadge');b.textContent=P?P.name+' plan':'...';b.className='badge '+(st?st.plan:'');
-    $('#pexp').textContent=st&&st.plan!=='free'?'Valid until '+fmtDate(st.expires_at):'';
+    const credits=st?st.credits||0:0;
+    const b=$('#pbadge');b.textContent=st?(credits>0?credits+' credit'+(credits>1?'s':''):'Free'):'...';b.className='badge '+(credits>0?'paid':'free');
+    $('#pexp').textContent='';
     $('#finish').hidden=!needPw;
     $('#pwcard').hidden=!user.email;$('#pw_oldrow').hidden=!user.passwordUpdate;$('#pw_h').textContent=user.passwordUpdate?'Change password':'Set a password';
     if(document.activeElement!==$('#pf_name'))$('#pf_name').value=user.name||'';
     if(document.activeElement!==$('#pf_phone'))$('#pf_phone').value=(user.prefs&&user.prefs.phone)||'';
     $('#pf_email').value=user.email||'(none)';
     const u=$('#usage');u.replaceChildren();
-    if(P){
-      if(P.total||P.day){
-        const used=P.total?st.total_used:st.day_used,lim=P.total||P.day,m=el('div','meter'),i=document.createElement('i');
-        i.style.width=Math.min(100,used/lim*100)+'%';m.appendChild(i);
-        u.append(el('div','sub',(P.total?'Conversions used: ':'Used today: ')+used+' of '+lim),m);
-      }else u.appendChild(el('div','sub','Unlimited conversions'));
-      [['Plan',P.name],['Media',P.media?'Included':'Not included (text only)'],['Largest file',P.maxBytes?cpFmt(P.maxBytes):'No limit'],['Valid until',st.plan==='free'?'Does not expire':fmtDate(st.expires_at)]].forEach(([a,c])=>{const r=el('div','fact');r.append(el('span',null,a),el('span',null,c));u.appendChild(r);});
+    if(st){
+      [['Export credits',String(credits)],['Free export',st.free_used?'Already used':'Available (first '+FREE_PREVIEW_MESSAGES+' messages, text only)'],['Price per credit','PKR '+PRICES_PAID+' (full chat with media)']].forEach(([a,c])=>{const r=el('div','fact');r.append(el('span',null,a),el('span',null,c));u.appendChild(r);});
     }
   }
   async function cpRefresh(){
@@ -465,7 +462,7 @@
     if(!user){status('Please sign in first.');location.hash='account';return false;}
     if(needPw){status('Please finish your account first: set a password on the Account page.');location.hash='account';return false;}
     const r=await api('begin',{size:f.size});
-    cpMedia=!!r.media;
+    cpMedia=!!r.media;cpPreviewLimit=r.preview_messages||0;
     cpRefresh();
     if(!r.ok){status(r.reason||'Could not check your plan. Try again.');return false;}
     return true;
@@ -569,29 +566,17 @@
   });
   const csvCell=v=>{let s=String(v==null?'':v);if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"';};
   function download(name,text,type){const b=new Blob([text],{type}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
-  async function loadStats(){
-    const [r,rv]=await Promise.all([api('admin_stats'),api('admin_revenue')]);
-    if(!r.ok){say('#adm',r.reason||'');return;}
-    const items=[['Users',r.users==null?'n/a':r.users],['Active paid plans',r.active],['Pending payments',r.pending],['Approved payments',r.approved]];
-    $('#stats').replaceChildren(...items.map(([a,b])=>{const d=el('div','stat');d.append(el('b',null,String(b)),el('span',null,a));return d;}));
-    const days=[];for(let i=29;i>=0;i--){const d=new Date(Date.now()-i*864e5).toISOString().slice(0,10);days.push([d,((rv&&rv.days)||{})[d]||0]);}
-    const max=Math.max(1,...days.map(x=>x[1]));
-    $('#chart').replaceChildren(...days.map(([d,n])=>{const c=el('div','bar'),i=document.createElement('i');i.style.height=Math.max(3,n/max*100)+'%';c.title=d+': '+n;c.appendChild(i);return c;}));
-    const tot=(rv&&rv.totals)||{};
-    $('#revnote').textContent='Revenue, last 30 days: '+(Object.keys(tot).map(k=>fmtMoney(k,tot[k]/100)).join(' \u00b7 ')||'none yet')+'. Bars show approved payments per day.';
-    $('#statnote').textContent=r.users==null?'The user count needs the users.read scope on the function.':'';
-  }
   async function loadPayments(){
     const r=await api('admin_payments',{status:$('#pfilter').value}),box=$('#pend');
     if(!r.ok){say('#adm',r.reason||'');return;}
     if(!r.rows.length){box.replaceChildren(el('div','sub','Nothing here.'));return;}
     box.replaceChildren(...r.rows.map(x=>{
       const row=el('div','arow'),main=el('div','grow');
-      main.append(el('b',null,x.name),el('small',null,(PLANS[x.plan]||{}).name+' \u00b7 '+fmtMoney(x.currency,x.amountCents/100)+' \u00b7 '+x.method+' \u00b7 TID '+x.tid+' \u00b7 '+shortDate(x.created)));
+      main.append(el('b',null,x.name),el('small',null,(x.credits||1)+' credit'+((x.credits||1)>1?'s':'')+' \u00b7 '+fmtMoney(x.currency,x.amountCents/100)+' \u00b7 '+x.method+' \u00b7 TID '+x.tid+' \u00b7 '+shortDate(x.created)));
       row.append(main,el('span','chip',x.source),el('span','chip '+x.status,x.status));
       if(x.status==='pending'){
         const a=el('button','sm','Approve'),b=el('button','alt sm','Reject');
-        const act=d=>async()=>{const z=await api('admin_decide',{id:x.id,decision:d});say('#adm',z.ok?'Done.':(z.reason||'Failed.'));loadPayments();loadStats();};
+        const act=d=>async()=>{const z=await api('admin_decide',{id:x.id,decision:d});say('#adm',z.ok?'Done.':(z.reason||'Failed.'));loadPayments();};
         a.addEventListener('click',act('approve'));b.addEventListener('click',act('reject'));row.append(a,b);
       }
       return row;
@@ -604,40 +589,31 @@
     $('#uprev').disabled=uOff<=0;$('#unext').disabled=uOff+r.rows.length>=r.total;
     box.replaceChildren(...r.rows.map(x=>{
       const row=el('div','arow'),main=el('div','grow');
-      main.append(el('b',null,x.name||'(no name)'),el('small',null,(x.email||'(no email)')+(x.phone?' \u00b7 '+x.phone:'')+(x.verified?'':' \u00b7 not verified')),el('small',null,'Joined '+shortDate(x.created)+' \u00b7 '+x.total_used+' free conversions used'));
-      row.append(el('span','av',initials(x.name||x.email)),main,el('span','chip '+(x.plan==='free'?'':'approved'),x.plan==='free'?'Free':PLANS[x.plan].name+(x.expires_at?' until '+shortDate(x.expires_at):'')));
-      [['Grant Pro','pro'],['Grant Ultra','ultra'],['End plan now','free']].forEach(([lab,pl])=>{
-        const b=el('button','alt sm',lab);
-        b.addEventListener('click',async()=>{
-          const days=Math.max(1,Math.min(3650,Number($('#ugdays').value)||30));
-          if(!confirm((pl==='free'?'End the plan of ':'Give '+PLANS[pl].name+' for '+days+' days to ')+(x.email||x.name||x.id)+'?'))return;
-          const z=await api('admin_set_plan',{userId:x.id,plan:pl,days});say('#adm',z.ok?'Plan updated.':(z.reason||'Failed.'));loadUsers();
-        });
-        row.appendChild(b);
+      main.append(el('b',null,x.name||'(no name)'),el('small',null,(x.email||'(no email)')+(x.phone?' \u00b7 '+x.phone:'')+(x.verified?'':' \u00b7 not verified')),el('small',null,'Joined '+shortDate(x.created)+' \u00b7 free export '+(x.free_used?'used':'available')));
+      row.append(el('span','av',initials(x.name||x.email)),main,el('span','chip '+(x.credits>0?'approved':''),x.credits+' credit'+(x.credits===1?'':'s')));
+      const b=el('button','alt sm','Sponsor credits');
+      b.addEventListener('click',async()=>{
+        const n=Math.max(1,Math.min(1000,Number(prompt('How many export credits to give '+(x.email||x.name||x.id)+'?','1'))||0));
+        if(!n)return;
+        const z=await api('admin_sponsor',{userId:x.id,credits:n});say('#adm',z.ok?'Sponsored '+n+' credit(s).':(z.reason||'Failed.'));loadUsers();
       });
+      row.appendChild(b);
       return row;
     }));
-  }
-  async function loadAuto(){
-    const r=await api('admin_automation'),box=$('#autobox'),list=$('#smslist');
-    if(!r.ok){say('#adm',r.reason||'');return;}
-    box.replaceChildren(el('h3',null,'Automatic payments'));
-    [['Pakistan wallets (payment SMS)',r.sms_enabled?'On':'Off: set SMS_SECRET'],['Card payments (checkout)',r.paddle_ready?'Ready ('+r.paddle_env+')':'Not set up'],['Card payment webhook',r.paddle_webhook?'Configured':'Not set up']].forEach(([a,b])=>{const d=el('div','fact');d.append(el('span',null,a),el('span',null,b));box.appendChild(d);});
-    list.replaceChildren(...(r.sms.length?r.sms.map(x=>{const row=el('div','arow'),m=el('div','grow',x.text);m.appendChild(el('small',null,shortDate(x.created)));row.append(m,el('span','chip '+(x.matched?'approved':''),x.matched?'matched':'no match'));return row;}):[el('div','sub','No payment SMS received yet.')]));
   }
   function atab(t){
     aTab=t;
     document.querySelectorAll('[data-at]').forEach(b=>b.classList.toggle('on',b.dataset.at===t));
-    ['ov','pay','usr','auto','db'].forEach(x=>{$('#at-'+x).hidden=x!==t;});
-    ({ov:loadStats,pay:loadPayments,usr:loadUsers,auto:loadAuto,db:()=>{}})[t]();
+    ['pay','usr','db'].forEach(x=>{$('#at-'+x).hidden=x!==t;});
+    ({pay:loadPayments,usr:loadUsers,db:()=>{}})[t]();
   }
   document.querySelectorAll('[data-at]').forEach(b=>b.addEventListener('click',()=>{say('#adm','');atab(b.dataset.at);}));
   $('#prefresh').addEventListener('click',loadPayments);$('#pfilter').addEventListener('change',loadPayments);
   $('#pcsv').addEventListener('click',async()=>{
     const r=await api('admin_payments',{status:$('#pfilter').value,limit:500});
     if(!r.ok)return say('#adm',r.reason||'Failed.');
-    const head=['date','name','plan','amount','currency','method','tid','status','source','user_id'];
-    download('payments.csv',[head.join(',')].concat(r.rows.map(x=>[x.created,x.name,x.plan,(x.amountCents/100).toFixed(2),x.currency,x.method,x.tid,x.status,x.source,x.userId].map(csvCell).join(','))).join('\n'),'text/csv');
+    const head=['date','name','credits','amount','currency','method','tid','status','source','user_id'];
+    download('payments.csv',[head.join(',')].concat(r.rows.map(x=>[x.created,x.name,x.credits||1,(x.amountCents/100).toFixed(2),x.currency,x.method,x.tid,x.status,x.source,x.userId].map(csvCell).join(','))).join('\n'),'text/csv');
     say('#adm','Exported '+r.rows.length+' rows.');
   });
   $('#ugo').addEventListener('click',()=>{uOff=0;loadUsers();});
@@ -649,6 +625,19 @@
     const r=await api('admin_setup');
     say('#adm',r.ok?(r.note+' '+r.log.filter(l=>!l.includes('already')).join(' | ')):(r.reason||'Failed.'));
   });
+  async function getExtKey(){
+    const box=$('#extkeybox');if(!box)return;
+    if(!user){box.textContent='Sign in first to get your extension key.';return;}
+    box.textContent='Generating...';
+    const r=await api('ext_issue_token');
+    if(!r.ok){box.textContent=r.reason||'Could not generate a key. Try again.';return;}
+    box.replaceChildren();
+    const code=el('code',null,r.token);
+    const cp=el('button','alt sm','Copy');
+    cp.addEventListener('click',()=>{try{navigator.clipboard.writeText(r.token);cp.textContent='Copied';}catch(e){}});
+    box.append(code,cp);
+  }
+  const extbtn=$('#extkeygo');if(extbtn)extbtn.addEventListener('click',getExtKey);
   async function loadSessions(){
     const box=$('#sessions');if(!account||!user)return;
     try{
@@ -697,14 +686,14 @@
   function planCards(box,pay){
     box.replaceChildren(...Object.entries(PLANS).map(([id,p])=>{
       const c=el('div','plan'+(p.hot?' hot':'')),pr=el('div','price',id==='free'?fmtMoney(cur,0):fmtMoney(cur,priceOf(id)||0)),ul=el('ul');
-      if(p.hot)c.appendChild(el('span','ribbon','Most popular'));
-      pr.appendChild(el('small',null,id==='free'?' forever':' / month'));
+      if(p.hot)c.appendChild(el('span','ribbon','Per export'));
+      pr.appendChild(el('small',null,id==='free'?' once per account':' / export'));
       p.pts.forEach(t=>ul.appendChild(el('li',null,t)));
-      const b=el('button',id==='free'?'alt':null,id==='free'?'Start free':'Choose '+p.name);
+      const b=el('button',id==='free'?'alt':null,id==='free'?'Start free':'Buy a credit');
       b.addEventListener('click',()=>{
         if(id==='free'){go('home','tool');return;}
         if(!pay){go('billing');return;}
-        sel=id;$('#paytitle').textContent=p.name+' \u2014 '+fmtMoney(cur,priceOf(id)||0)+' / month';
+        sel=id;$('#paytitle').textContent='1 export credit \u2014 '+fmtMoney(cur,priceOf(id)||0);
         $('#payamt').textContent='PKR '+PRICE_TABLE.PKR[id];$('#paynum').textContent=PAYNUM[$('#pmeth').value]||PAY_NUMBER;
         payTab(cur==='PKR'?'local':'card');$('#pay').hidden=false;$('#pay').scrollIntoView({behavior:'smooth'});
       });
@@ -722,7 +711,7 @@
     if(!sel){s.textContent='Choose a plan first.';return;}
     if(!user){s.textContent='Sign in first so the plan goes to your account.';location.hash='account';return;}
     s.textContent='Opening secure checkout...';
-    const r=await api('create_checkout',{plan:sel});
+    const r=await api('create_checkout',{});
     if(!r.ok){s.textContent=r.reason||'Could not start the payment.';return;}
     location.href=r.url;
   });
@@ -733,10 +722,10 @@
     if(!sel||!t||!n){ps.textContent='Choose a plan, then enter your name and the Transaction ID.';return;}
     if(!user){ps.textContent='Sign in first so we can activate your account.';location.hash='account';return;}
     if(!/^[A-Za-z0-9-]{6,30}$/.test(t)){ps.textContent='Check the Transaction ID (6-30 letters or digits).';return;}
-    const r=await api('submit_payment',{plan:sel,method:$('#pmeth').value,tid:t,name:n});
+    const r=await api('submit_payment',{method:$('#pmeth').value,tid:t,name:n});
     if(!r.ok){ps.textContent=r.reason||'Could not save the payment. Try again.';return;}
-    if(r.activated){ps.textContent='Payment confirmed. Your plan is active.';cpRefresh();loadPay();return;}
-    const p=PLANS[sel],msg='Chat Printer payment\nPlan: '+p.name+' (PKR '+PRICE_TABLE.PKR[sel]+'/month)\nMethod: '+$('#pmeth').value+'\nTransaction ID: '+t+'\nName: '+n+'\nAccount: '+(user.email||user.$id);
+    if(r.activated){ps.textContent='Payment confirmed. 1 export credit added.';cpRefresh();loadPay();return;}
+    const msg='Chat Printer payment\n1 export credit (PKR '+PRICE_TABLE.PKR.paid+')\nMethod: '+$('#pmeth').value+'\nTransaction ID: '+t+'\nName: '+n+'\nAccount: '+(user.email||user.$id);
     const a=el('a',null,'Send the proof on WhatsApp to speed up approval');a.href='https://wa.me/'+WA+'?text='+encodeURIComponent(msg);a.target='_blank';a.rel='noopener noreferrer';
     ps.replaceChildren('Payment submitted. We could not match it automatically yet, so it will be checked by hand. ',a);loadPay();
   });
