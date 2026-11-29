@@ -1,15 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Chat Printer Exporter",
-  "version": "2.0.0",
-  "description": "Save the chat you have open on Messenger, Instagram, X, Telegram Web, LinkedIn or Discord as HTML, TXT or JSON, with or without media. Sign in with your Chat Printer extension key; everything runs in your browser.",
+  "version": "1.3.0",
+  "description": "Save the chat you have open on Messenger, Instagram, X, Telegram Web, LinkedIn or Discord as HTML, TXT or JSON, with or without media. Requires a free Chat Printer account.",
   "permissions": [
     "storage"
   ],
   "host_permissions": [
-    "https://chatprinter.vercel.app/*",
-    "https://cloud.appwrite.io/*",
-    "https://*.cloud.appwrite.io/*",
     "*://*.facebook.com/*",
     "*://*.messenger.com/*",
     "*://*.instagram.com/*",
@@ -23,7 +20,8 @@
     "*://*.fbcdn.net/*",
     "*://*.fbsbx.com/*",
     "*://*.cdninstagram.com/*",
-    "*://*.twimg.com/*"
+    "*://*.twimg.com/*",
+    "*://*.appwrite.run/*"
   ],
   "background": {
     "service_worker": "background.js"
