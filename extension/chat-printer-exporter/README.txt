@@ -1,5 +1,5 @@
-CHAT PRINTER EXPORTER - install (Chrome / Edge / Brave) by Zeeahan Ali
-===================================================================================================
+CHAT PRINTER EXPORTER - install (Chrome / Edge / Brave)
+=======================================================
 Save the chat you have open on Messenger, Facebook, Instagram, X, Telegram Web, LinkedIn or Discord.
 (For WhatsApp chats use the website https://chatprinter.vercel.app)
 
