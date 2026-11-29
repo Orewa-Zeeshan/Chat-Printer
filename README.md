@@ -15,33 +15,33 @@ Turn exported WhatsApp chats into a **PDF**, **PNG images** or **one self-contai
 - Search and filter, chat info box, hide system messages and "Media omitted"
 - Date range filter: export only the messages between two dates
 - Accounts: email and password (new accounts confirm the email with a code), Google, Facebook and GitHub; profile with photo and phone number
-- User panel (profile, password, plan and usage, payments) and an admin panel (stats, payments, users, database)
+- User panel (profile, password, credits and usage, payments) and a simplified admin panel (payments log, users + sponsor credits, database)
 - Prices shown in the visitor's currency (detected from location, changeable)
 - Automatic payment checks (wallet SMS matching and card checkout with webhooks), with manual approval still available
 - Password eye toggle and strength meter, sessions and data download, receipts
 - SEO: guides, sitemap, structured data
-- Browser extension (Chat Printer Exporter) for Messenger, Instagram, X, Telegram Web, LinkedIn and Discord, with the same WhatsApp-style look, downloadable from /extension
-- Plans enforced on the server; manual billing through JazzCash and Easypaisa
+- Browser extension (Chat Printer Exporter) for Messenger, Instagram, X, Telegram Web, LinkedIn and Discord, with the site's own look; requires a free account sign-in, downloadable from /extension
+- No subscriptions: one free export, then pay per export. Enforced on the server; manual billing through JazzCash and Easypaisa
 
 ## Plans
 
-| Plan | Price | Media | Largest zip | Messages |
-|---|---|---|---|---|
-| Free | PKR 0 (1 export, sign-up required) | text only | 200 MB | first 100 only |
-| Full export | pay once per export — PKR 100 (international: USD/EUR 1.49, GBP 1.29, SAR/AED 5.49, CNY 10.9, INR 129) | photos, voice notes, videos | 1 GB | complete chat |
+| Plan | Price | Media | Chat shown |
+|---|---|---|---|
+| Free | PKR 0, once per account | text only | first 50 messages |
+| Paid | PKR 100 per export | photos, voice notes, videos | full chat |
 
-Every approved payment adds one export credit to the account; each export consumes one credit.
+A paid export costs one credit; a credit is consumed the moment a conversion starts and does not expire or renew.
 
 ## How it works
 
 ```
 Browser (static site on Vercel)
-   |  sign in                      |  plan checks, payments
+   |  sign in                      |  export checks, payments
    v                               v
 Appwrite Auth              Appwrite Function (all rules live here)
                                    |
                                    v
-                           Appwrite database: subscriptions, payments, extension keys
+                           Appwrite database: accounts (free used? / credits), payments
 ```
 
 Conversion itself happens locally in the browser. The server only decides whether a conversion is allowed, counts it, and records payments.
@@ -63,16 +63,14 @@ vercel.json                  deployment settings and security headers
 ```
 
 ## Getting started
-
-Follow [docs/SETUP.md](docs/SETUP.md). In short: create an Appwrite project, deploy the function, put your IDs in `public/config.js`, deploy the repository on Vercel, then press "Run database setup" in the admin box.
+ In short: create an Appwrite project, deploy the function, put your IDs in `public/config.js`, deploy the repository on Vercel, then press "Run database setup" in the admin box.
 
 To look at the site locally: `npx serve public`.
 
 ## Security notes
 
-- `vercel.json` sets a strict Content-Security-Policy and other headers (HSTS, nosniff, frame denial, COOP, Permissions-Policy); no third-party scripts are loaded.
+- `vercel.json` sets a strict Content-Security-Policy and other headers; no third-party scripts are loaded.
 - Visitors have no direct database access. Every write goes through the function, and admin actions only work for the user ID in `ADMIN_USER_ID`.
-- The function rate-limits calls (30 per minute per user and action), caps request bodies, and the browser extension is useless without a signed-in user's extension key (`ext_auth`).
 - There are no secrets in this repository. Keep it that way: never commit API keys.
 - Known limitation: because chats are converted in the browser, a technically skilled person can edit the page and skip the plan check. The server stops normal users, not determined ones.
 
