@@ -2,7 +2,7 @@
 
 Turn exported WhatsApp chats into a **PDF**, **PNG images** or **one self-contained HTML file** that keeps photos, voice notes and videos working. The chat is converted inside the visitor's browser and is never uploaded to a server.
 
-> Not affiliated with WhatsApp or Meta Platforms, Inc.
+> Not affiliated with WhatsApp or Meta Platforms, Inc.<br>
 > Created By Zeeshan Ali
 
 ## Features
