@@ -684,21 +684,29 @@
   let sel='';
   const priceOf=(id,c)=>((PRICE_TABLE[c||cur]||PRICE_TABLE.USD)[id]);
   function planCards(box,pay){
-    box.replaceChildren(...Object.entries(PLANS).map(([id,p])=>{
-      const c=el('div','plan'+(p.hot?' hot':'')),pr=el('div','price',id==='free'?fmtMoney(cur,0):fmtMoney(cur,priceOf(id)||0)),ul=el('ul');
-      if(p.hot)c.appendChild(el('span','ribbon','Per export'));
-      pr.appendChild(el('small',null,id==='free'?' once per account':' / export'));
-      p.pts.forEach(t=>ul.appendChild(el('li',null,t)));
-      const b=el('button',id==='free'?'alt':null,id==='free'?'Start free':'Buy a credit');
-      b.addEventListener('click',()=>{
-        if(id==='free'){go('home','tool');return;}
-        if(!pay){go('billing');return;}
-        sel=id;$('#paytitle').textContent='1 export credit \u2014 '+fmtMoney(cur,priceOf(id)||0);
-        $('#payamt').textContent='PKR '+PRICE_TABLE.PKR[id];$('#paynum').textContent=PAYNUM[$('#pmeth').value]||PAY_NUMBER;
-        payTab(cur==='PKR'?'local':'card');$('#pay').hidden=false;$('#pay').scrollIntoView({behavior:'smooth'});
-      });
-      c.append(el('h3',null,p.name),pr,ul,b);return c;
-    }));
+    const cell=(...kids)=>{const d=el('div');d.append(...kids);return d;};
+    const row=(label,free,paidv)=>{const r=el('div','prow');r.append(el('div',null,label),cell(free),cell(paidv));return r;};
+    const freeCell=cell(el('b',null,'Free'),el('div','pp',fmtMoney(cur,0)));freeCell.className='pn';
+    const paidCell=cell(el('b',null,'Pay per export'),el('div','pp',fmtMoney(cur,priceOf('paid')||0)+' / export'));paidCell.className='pn';
+    const head=el('div','prow head');head.append(el('div',null,'Plan'),freeCell,paidCell);
+    box.replaceChildren(
+      head,
+      row('Exports','1, once per account','One per credit bought'),
+      row('Chat length','First '+FREE_PREVIEW_MESSAGES+' messages','Full chat'),
+      row('Media (photos/voice/video)',(()=>el('span','pcross','\u2715'))(),(()=>el('span','pcheck','\u2713'))()),
+      row('Format','PDF, PNG or HTML','PDF, PNG or HTML')
+    );
+    const cta=el('div','plans-cta');
+    const bFree=el('button','alt','Start free'),bPaid=el('button',null,'Buy a credit');
+    bFree.addEventListener('click',()=>go('home','tool'));
+    bPaid.addEventListener('click',()=>{
+      if(!pay){go('billing');return;}
+      sel='paid';$('#paytitle').textContent='1 export credit \u2014 '+fmtMoney(cur,priceOf('paid')||0);
+      $('#payamt').textContent='PKR '+PRICE_TABLE.PKR.paid;$('#paynum').textContent=PAYNUM[$('#pmeth').value]||PAY_NUMBER;
+      payTab(cur==='PKR'?'local':'card');$('#pay').hidden=false;$('#pay').scrollIntoView({behavior:'smooth'});
+    });
+    cta.append(el('div','ph'),bFree,bPaid);
+    box.appendChild(cta);
   }
   function payTab(t){
     $('#paycard').hidden=t!=='card';$('#paylocal').hidden=t!=='local';
