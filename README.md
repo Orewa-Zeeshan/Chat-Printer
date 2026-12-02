@@ -3,6 +3,7 @@
 Turn exported WhatsApp chats into a **PDF**, **PNG images** or **one self-contained HTML file** that keeps photos, voice notes and videos working. The chat is converted inside the visitor's browser and is never uploaded to a server.
 
 > Not affiliated with WhatsApp or Meta Platforms, Inc.
+> Created By Zeeshan Ali
 
 ## Features
 
@@ -63,7 +64,8 @@ vercel.json                  deployment settings and security headers
 ```
 
 ## Getting started
- In short: create an Appwrite project, deploy the function, put your IDs in `public/config.js`, deploy the repository on Vercel, then press "Run database setup" in the admin box.
+
+Follow [docs/SETUP.md](docs/SETUP.md). In short: create an Appwrite project, deploy the function, put your IDs in `public/config.js`, deploy the repository on Vercel, then press "Run database setup" in the admin box.
 
 To look at the site locally: `npx serve public`.
 
