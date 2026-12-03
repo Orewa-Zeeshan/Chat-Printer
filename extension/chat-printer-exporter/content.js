@@ -217,14 +217,27 @@
       rects.push(r);
     });
     row.querySelectorAll('video').forEach((v) => {
-      const src = v.currentSrc || v.src || v.querySelector('source')?.src || '';
+      const src = v.currentSrc || v.src || v.querySelector('source')?.src || v.dataset.src || v.dataset.url || '';
+      if (!src) return; // no resolvable URL yet (e.g. not yet played) -- nothing we can export
       const r = v.getBoundingClientRect();
       media.push({ type: 'video', src, poster: v.poster || '' });
       if (r.width) rects.push(r);
     });
     row.querySelectorAll('audio').forEach((a) => {
-      const src = a.currentSrc || a.src || '';
+      const src = a.currentSrc || a.src || a.querySelector('source')?.src || a.dataset.src || a.dataset.url || '';
       if (src) media.push({ type: 'audio', src });
+    });
+    // Links: a real http(s) link in the message, kept as its own attachment (with URL) so it
+    // survives export even though the visible text is already captured above as a plain leaf.
+    const seenHref = new Set();
+    row.querySelectorAll('a[href]').forEach((a) => {
+      let href = a.href || '';
+      if (!/^https?:\/\//i.test(href)) return; // skip javascript:, mailto:, internal #fragment, etc.
+      if (a.matches(THREAD_LINK)) return; // the conversation/profile links themselves, not content
+      if (seenHref.has(href)) return;
+      seenHref.add(href);
+      const label = getText(a).replace(/\u200b/g, '').trim();
+      media.push({ type: 'link', src: href, label: label && label !== href ? label : '' });
     });
 
     if (!texts.length && !media.length) return null;
@@ -496,7 +509,7 @@
     String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   function mediaLabel(m) {
-    return m.type === 'image' ? 'Image' : m.type === 'video' ? 'Video' : 'Audio';
+    return m.type === 'image' ? 'Image' : m.type === 'video' ? 'Video' : m.type === 'link' ? 'Link' : 'Audio';
   }
 
   function toTXT(msgs, ctx) {
@@ -511,7 +524,8 @@
       const parts = [];
       if (m.text) parts.push(m.text);
       for (const med of m.media) {
-        if (ctx.withMedia && med.filename) parts.push(`<attached: media/${med.filename}>`);
+        if (med.type === 'link') parts.push(med.label ? `${med.label} (${med.src})` : med.src);
+        else if (ctx.withMedia && med.filename) parts.push(`<attached: media/${med.filename}>`);
         else parts.push(`<${mediaLabel(med)} omitted>`);
       }
       lines.push(`${stamp ? '[' + stamp + '] ' : ''}${who}: ${parts.join('\n')}`);
@@ -535,7 +549,11 @@
                 date: m.dateLabel || '',
                 time: m.time || '',
                 text: m.text,
-                media: m.media.map((x) => ({ type: x.type, file: x.filename ? 'media/' + x.filename : null }))
+                media: m.media.map((x) =>
+                  x.type === 'link'
+                    ? { type: 'link', url: x.src, label: x.label || null }
+                    : { type: x.type, file: x.filename ? 'media/' + x.filename : null }
+                )
               }
         )
       },
@@ -554,6 +572,9 @@
         const stamp = [m.dateLabel, m.time].filter(Boolean).join(' ');
         const media = m.media
           .map((x) => {
+            if (x.type === 'link') {
+              return `<a class="lnk" href="${esc(x.src)}" target="_blank" rel="noopener noreferrer">${esc(x.label || x.src)}</a>`;
+            }
             if (ctx.withMedia && x.filename) {
               const p = 'media/' + esc(x.filename);
               if (x.type === 'image') return `<a href="${p}" target="_blank"><img src="${p}" loading="lazy"></a>`;
@@ -595,6 +616,7 @@ ${xCorners}
 .bub img,.bub video{display:block;max-width:100%;max-height:420px;border-radius:calc(var(--radius) - 4px);margin-top:6px}
 .bub audio{margin-top:6px;max-width:100%}
 .ph{font-style:italic;opacity:.75;margin-top:4px}
+.lnk{display:block;margin-top:6px;color:inherit;text-decoration:underline;word-break:break-all}
 .sep{text-align:center;margin:16px 0 8px}.sep span{color:var(--sub);font-size:12px;font-weight:600}
 footer{text-align:center;color:var(--sub);font-size:12px;padding:20px}
 .lg{margin-left:auto;height:26px;width:auto}
@@ -656,6 +678,7 @@ ${body}
         else e.failed = true;
       };
       const register = (d) => {
+        if (d.type === 'link') return d; // a link is just its URL -- nothing to fetch or store as a file
         const sig = sigOf(d.src || d.poster) + '|' + d.type;
         let e = store.get(sig);
         if (!e || sig.startsWith('blob|')) {
