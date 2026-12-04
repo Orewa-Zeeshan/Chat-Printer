@@ -33,7 +33,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .stage{display:flex;justify-content:center}
 .empty{color:var(--muted);text-align:center;padding:60px 20px;border:1px dashed var(--line);border-radius:10px;width:100%}
 
-/* ---------- Chat look (the exported/previewed chat itself - do not restyle) ---------- */
+/* -------- Chat look (the exported/previewed chat itself - do not restyle) ---Zeeshan Ali------- */
 .chat{width:100%;max-width:480px;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;
   font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Nastaliq Urdu","Noto Sans Arabic",sans-serif;
   --bg:#efeae2; --head:#008069; --head-ink:#fff; --out:#d9fdd3; --in:#fff; --ink2:#111b21; --time:#667781; --chip:#fff; --chip-ink:#54656f; --sys:#fff3c4; --sys-ink:#54656f;
