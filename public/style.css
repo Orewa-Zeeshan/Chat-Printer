@@ -16,7 +16,12 @@ h1{font-weight:700;font-size:20px;margin:0 0 4px;letter-spacing:-.3px}
 .drop:hover,.drop:focus-visible,.drop.over{border-color:var(--accent);color:var(--ink)}
 .drop b{color:var(--ink);display:block;margin-bottom:2px}
 label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:14px 0 4px;text-transform:uppercase;letter-spacing:.04em}
-select,input[type=text],input[type=number]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--page);color:var(--ink);font:inherit}
+select,input[type=text],input[type=number],input[type=date]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--page);color:var(--ink);font:inherit}
+select{appearance:none;-webkit-appearance:none;padding-right:32px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235C6066' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+@media(prefers-color-scheme:dark){select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238A8F96' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E")}}
+input[type=date]::-webkit-calendar-picker-indicator{cursor:pointer;opacity:.6}
+@media(prefers-color-scheme:dark){input[type=date]::-webkit-calendar-picker-indicator{filter:invert(1)}}
+input[type=date]::-webkit-datetime-edit-text,input[type=date]::-webkit-datetime-edit-month-field,input[type=date]::-webkit-datetime-edit-day-field,input[type=date]::-webkit-datetime-edit-year-field{color:var(--ink)}
 .check{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px}
 .check input{width:16px;height:16px;accent-color:var(--accent)}
 .btns{display:grid;gap:8px;margin-top:16px}
@@ -183,6 +188,14 @@ button.burger{display:none;background:var(--soft);border:1px solid var(--line);b
 .plans-cta{display:grid;grid-template-columns:1.4fr 1fr 1fr;padding:13px 16px;gap:8px}
 .plans-cta button{padding:9px;font-size:13px}
 .plans-cta .ph{visibility:hidden}
+@media(max-width:480px){
+  .prow{grid-template-columns:1.1fr .9fr .9fr}
+  .prow>div{padding:10px 8px;font-size:12.5px}
+  .prow .pn{font-size:13px}
+  .prow .pp{font-size:12.5px}
+  .plans-cta{grid-template-columns:1.1fr .9fr .9fr;padding:10px 8px;gap:6px}
+  .plans-cta button{padding:8px 4px;font-size:12px}
+}
 
 .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:16px;flex-wrap:wrap}
 button.tab{background:none;border:0;border-radius:0;color:var(--muted);padding:10px 4px;margin-right:16px;font-weight:600;cursor:pointer;box-shadow:none;width:auto}
@@ -217,7 +230,10 @@ button.linkbtn{background:none;border:0;padding:0;cursor:pointer;text-align:left
 .ftr-bot{max-width:1120px;margin:26px auto 0;padding-top:16px;border-top:1px solid rgba(255,255,255,.1);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:#6C7278}
 @media(max-width:900px){.ftr-grid{grid-template-columns:1fr 1fr}.dash-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.social{grid-template-columns:1fr}.ftr-grid{grid-template-columns:1fr}.hero{padding:40px 0 0}.land{padding-top:40px}.row2{grid-template-columns:1fr}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s ease}
+.rv.show{opacity:1;transform:none}
+.rv.d1{transition-delay:.05s}.rv.d2{transition-delay:.12s}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}.rv{opacity:1!important;transform:none!important}}
 @media print{.planbar,.hdr,.ftr,.hero,.land,.cta-band{display:none!important}}
 
 /* ===== passwords, currency, static pages ===== */
