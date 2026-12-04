@@ -298,7 +298,14 @@ async function extIssueToken(uid) {
   const sig = signExtToken(uid, exp, secret);
   return { ok: true, token: uid + '.' + exp + '.' + sig };
 }
+// /ext-verify is the one HTTP route called straight from a browser (the extension's popup,
+// origin chrome-extension://...), unlike /sms and /paddle which are server-to-server webhooks.
+// A browser enforces CORS on that: without these headers on every response (including the
+// OPTIONS preflight the browser sends first for a JSON POST), the request never even reaches
+// this code -- it is blocked client-side, which looks like no request happened at all.
+const CORS_HEADERS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type' };
 async function extVerify(req, res) {
+  if (String(req.method || '').toUpperCase() === 'OPTIONS') return res.send('', 204, CORS_HEADERS);
   const secret = process.env.EXT_SECRET;
   let b = null;
   try {
@@ -308,13 +315,13 @@ async function extVerify(req, res) {
   }
   const token = String((b && b.token) || '');
   const parts = token.split('.');
-  if (!secret || parts.length !== 3) return res.json({ ok: false });
+  if (!secret || parts.length !== 3) return res.json({ ok: false }, 200, CORS_HEADERS);
   const [uid, expStr, sig] = parts;
   const exp = Number(expStr);
-  if (!uid || !exp || Date.now() > exp) return res.json({ ok: false });
+  if (!uid || !exp || Date.now() > exp) return res.json({ ok: false }, 200, CORS_HEADERS);
   const expect = signExtToken(uid, exp, secret);
-  if (expect.length !== sig.length || !safeEq(expect, sig)) return res.json({ ok: false });
-  return res.json({ ok: true });
+  if (expect.length !== sig.length || !safeEq(expect, sig)) return res.json({ ok: false }, 200, CORS_HEADERS);
+  return res.json({ ok: true }, 200, CORS_HEADERS);
 }
 
 // Creates the database, tables, columns and indexes. Safe to run again: existing things are skipped.
@@ -367,11 +374,18 @@ async function setup(db) {
 
 export const makeHandler = (db, users) => async ({ req, res, error }) => {
   const method = String(req.method || '').toUpperCase();
-  if (method === 'POST' && (req.path === '/sms' || req.path === '/paddle' || req.path === '/ext-verify')) {
+  if (req.path === '/ext-verify' && (method === 'POST' || method === 'OPTIONS')) {
+    try {
+      return await extVerify(req, res);
+    } catch (e) {
+      error(String((e && e.stack) || e));
+      return res.json({ ok: false }, 500, CORS_HEADERS);
+    }
+  }
+  if (method === 'POST' && (req.path === '/sms' || req.path === '/paddle')) {
     try {
       if (req.path === '/sms') return await smsHook(db, req, res);
-      if (req.path === '/paddle') return await paddleHook(db, req, res);
-      return await extVerify(req, res);
+      return await paddleHook(db, req, res);
     } catch (e) {
       error(String((e && e.stack) || e));
       return res.json({ ok: false }, 500);
