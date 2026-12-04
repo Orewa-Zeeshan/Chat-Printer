@@ -3,7 +3,7 @@ const defaults = { format: 'html', media: 'no', theme: 'cp-light', autoScroll: t
 
 // Set this to match the Appwrite Function's own domain (Function -> Domains in the Appwrite
 // console), the same address used for the SMS and Paddle webhooks in docs/SETUP.md.
-const VERIFY_URL = 'https://chat-printer.sgp.appwrite.run/ext-verify';
+const VERIFY_URL = 'https://YOUR-FUNCTION-DOMAIN.appwrite.run/ext-verify';
 const DAY = 86400000;
 
 function setStatus(text, ok) {
@@ -104,6 +104,8 @@ function showGate(message) {
   $('gatestatus').textContent = message || '';
 }
 
+// Returns { ok, networkError } so the caller can tell "couldn't reach the server" apart from
+// "the server rejected this key" -- those need different messages, and looked identical before.
 async function verifyKey(token) {
   try {
     const r = await fetch(VERIFY_URL, {
@@ -112,9 +114,10 @@ async function verifyKey(token) {
       body: JSON.stringify({ token })
     });
     const j = await r.json().catch(() => ({ ok: false }));
-    return !!j.ok;
+    return { ok: !!j.ok, networkError: false };
   } catch (e) {
-    return false;
+    console.error('Chat Printer: could not reach', VERIFY_URL, e);
+    return { ok: false, networkError: true };
   }
 }
 
@@ -122,8 +125,13 @@ $('verify').onclick = async () => {
   const token = $('extkey').value.trim();
   if (!token) { $('gatestatus').textContent = 'Paste your extension key first.'; return; }
   $('gatestatus').textContent = 'Checking...';
-  const ok = await verifyKey(token);
-  if (!ok) { $('gatestatus').textContent = 'That key is not valid or has expired. Get a new one from your account page.'; return; }
+  const r = await verifyKey(token);
+  if (!r.ok) {
+    $('gatestatus').textContent = r.networkError
+      ? 'Could not reach the server. Check your internet connection and try again.'
+      : 'That key is not valid or has expired. Get a new one from your account page.';
+    return;
+  }
   chrome.storage.local.set({ extKey: token, extVerifiedAt: Date.now() }, () => showApp());
 };
 
@@ -133,7 +141,8 @@ $('verify').onclick = async () => {
 chrome.storage.local.get(['extKey', 'extVerifiedAt'], async ({ extKey, extVerifiedAt }) => {
   if (!extKey) return showGate();
   if (extVerifiedAt && Date.now() - extVerifiedAt < DAY) return showApp();
-  const ok = await verifyKey(extKey);
-  if (ok) { chrome.storage.local.set({ extVerifiedAt: Date.now() }); showApp(); }
+  const r = await verifyKey(extKey);
+  if (r.ok) { chrome.storage.local.set({ extVerifiedAt: Date.now() }); showApp(); }
+  else if (r.networkError) showApp(); // don't lock the user out just because the check itself failed to reach the server
   else { chrome.storage.local.remove(['extKey', 'extVerifiedAt']); showGate('Your sign-in expired. Paste a fresh key.'); }
 });
